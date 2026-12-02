@@ -1,0 +1,32 @@
+echo "========== DNS REVERSE =========="
+time timeout 20s getent hosts 10.188.11.249
+
+echo "========== DNS LOCAL =========="
+time timeout 20s getent ahosts "$(hostname)"
+
+echo "========== AUDITBEAT VERSION =========="
+time timeout 30s auditbeat version
+
+echo "========== AUDITBEAT STRACE =========="
+strace -f -tt -T -yy \
+-o /tmp/auditbeat-trace.log \
+timeout 30s /usr/share/auditbeat/bin/auditbeat \
+  --path.home /usr/share/auditbeat \
+  --path.config /etc/auditbeat \
+  --path.data /var/lib/auditbeat \
+  --path.logs /var/log/auditbeat \
+  test config -c /etc/auditbeat/auditbeat.yml -e
+
+echo "========== OPERATIUNI LENTE =========="
+grep -E '<[1-9][0-9]*\.[0-9]+>$' \
+/tmp/auditbeat-trace.log | tail -40
+
+echo "========== CONEXIUNI DNS =========="
+grep -E 'htons\(53\)|:53[^0-9]' \
+/tmp/auditbeat-trace.log | tail -30
+
+echo "========== CONEXIUNI RETEA =========="
+grep -E 'connect\(|sendto\(|recvfrom\(' \
+/tmp/auditbeat-trace.log | tail -40
+
+echo "========== FINAL =========="
