@@ -1,0 +1,33 @@
+umask 077
+PID=$(systemctl show vm-doc-server -p MainPID --value)
+
+echo "========== VM-DOC PID =========="
+echo "$PID"
+
+echo "========== DNS CONFIG =========="
+cat /etc/resolv.conf
+
+echo "========== START DNS CAPTURE =========="
+timeout -s INT 80s tcpdump -ni any -nn -l -tttt \
+'port 53' > /tmp/vmdoc-dns.log 2>&1 &
+CAP=$!
+
+echo "========== START STRACE =========="
+timeout -s INT 80s strace -f -tt -T \
+-e trace=connect,getsockopt \
+-p "$PID" -o /tmp/vmdoc-server-trace.log
+
+wait "$CAP"
+
+echo "========== DNS REQUESTS =========="
+tail -60 /tmp/vmdoc-dns.log
+
+echo "========== OUTBOUND CONNECTIONS =========="
+grep -E 'AF_INET|SO_ERROR' \
+/tmp/vmdoc-server-trace.log | tail -60
+
+echo "========== SERVER ERRORS =========="
+journalctl -u vm-doc-server --since "3 minutes ago" \
+-o cat --no-pager | grep -Ei 'failed|canceled|timeout'
+
+echo "========== FINAL =========="
