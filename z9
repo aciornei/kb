@@ -1,0 +1,26 @@
+echo "========== INVENTORY ERRORS =========="
+journalctl -u vm-doc-server --since "24 hours ago" \
+-o cat --no-pager | grep -Ei 'inventory push failed|context canceled|deadline exceeded' | tail -30
+
+echo "========== SERVER PROCESS =========="
+PID=$(systemctl show vm-doc-server -p MainPID --value)
+ps -p "$PID" -o pid,pcpu,pmem,rss,nlwp,etime,args
+
+echo "========== DATABASE CONNECTIONS =========="
+ss -ntp | grep -F "pid=$PID,"
+
+echo "========== DATABASE FILES =========="
+ls -l /proc/"$PID"/fd/ | grep -Ei 'sqlite|\.db|\.wal|\.shm'
+
+echo "========== DATABASE SERVICES =========="
+systemctl list-units --type=service --all | \
+grep -Ei 'postgres|mysql|mariadb'
+
+echo "========== MEMORY =========="
+free -h
+
+echo "========== SYSTEM LOAD =========="
+uptime
+vmstat 1 5
+
+echo "========== FINAL =========="
